@@ -1,18 +1,32 @@
+import org.locationtech.jts.geom.Coordinate;
+
 public class Location {
 
     public final int id;
 
     public final int type;
 
-    public final Point point;
+    public final Coordinate point;
 
     public Location(int id, double latitude, double longitude, int type) {
-        this(id, type, new Point(latitude, longitude));
+        this(id, type, new Coordinate(longitude, latitude));
     }
 
-    public Location(int id, int type, Point point) {
+    public Location(int id, int type, Coordinate point) {
         this.id = id;
         this.type = type;
         this.point = point;
+    }
+
+    public double getLatitude() {
+        return this.point.y;
+    }
+
+    public double getLongitude() {
+        return this.point.x;
+    }
+
+    public Location withPoint(Coordinate point) {
+        return new Location(this.id, this.type, point);
     }
 }

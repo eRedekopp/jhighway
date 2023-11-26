@@ -1,14 +1,20 @@
+import org.locationtech.jts.algorithm.Distance;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.index.quadtree.Quadtree;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Wrapper class for the JTS Quadtree specific to this application.
  */
 public class LocationQuadTree implements LocationContainer {
+
+    private final Logger logger;
 
     private final Quadtree quadtree;
 
@@ -17,6 +23,7 @@ public class LocationQuadTree implements LocationContainer {
     public LocationQuadTree(MapProjection projection) {
         this.quadtree = new Quadtree();
         this.projection = projection;
+        this.logger = LoggerFactory.getLogger(LocationQuadTree.class);
     }
 
     public LocationQuadTree(MapProjection projection, List<Location> locations) {
@@ -25,10 +32,10 @@ public class LocationQuadTree implements LocationContainer {
     }
 
     public void insert(Location location) {
-        Point projected = this.projection.apply(location.point);
+        Coordinate projected = this.projection.apply(location.point);
         this.quadtree.insert(
-                new Envelope(new Coordinate(projected.latitude, projected.longitude)),
-                location
+                new Envelope(projected),
+                location.withPoint(projected)
         );
     }
 
@@ -38,24 +45,86 @@ public class LocationQuadTree implements LocationContainer {
         }
     }
 
+    public List<Location> queryRegion(Coordinate topLeft, Coordinate bottomRight) {
+        return queryRegionAsStream(topLeft, bottomRight).collect(Collectors.toList());
+    }
+
+    public List<Location> queryRegion(Coordinate topLeft, Coordinate bottomRight, int locationType) {
+        return queryRegionAsStream(topLeft, bottomRight)
+                .filter(l -> l.type == locationType)
+                .collect(Collectors.toList());
+    }
+
     @SuppressWarnings("unchecked")
-    public List<Location> queryRegion(Point topLeft, Point bottomRight) {
+    private Stream<Location> queryRegionAsStream(Coordinate topLeft, Coordinate bottomRight) {
         topLeft = this.projection.apply(topLeft);
         bottomRight = this.projection.apply(bottomRight);
-        Coordinate c1 = new Coordinate(topLeft.latitude, topLeft.longitude);
-        Coordinate c2 = new Coordinate(bottomRight.latitude, bottomRight.longitude);
-        Envelope envelope = new Envelope(c1, c2);
-        return (List<Location>) this.quadtree.query(envelope)
+        Envelope envelope = new Envelope(topLeft, bottomRight);
+        return this.quadtree.query(envelope)
                 .stream()
-                .filter(l -> {
-                    Point p = ((Location) l).point;
-                    return envelope.contains(p.latitude, p.longitude);
-                })
-                .collect(Collectors.toList());
+                .filter(l -> envelope.contains(((Location) l).point));
+    }
+
+    public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin) {
+        Coordinate[] projectedPath = this.applyProjectionToPath(path);
+        Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
+        List<Location> candidates = this.queryRegion(
+                new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
+                new Coordinate(boundingBox.getMaxX(), boundingBox.getMinY())
+        );
+        return this.getLocationsAlongPath(projectedPath, candidates, margin);
+    }
+
+    // TODO is there a way to eliminate this duplicate code?
+    public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin, int locationType) {
+        Coordinate[] projectedPath = this.applyProjectionToPath(path);
+        Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
+        List<Location> candidates = this.queryRegion(
+                new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
+                new Coordinate(boundingBox.getMaxX(), boundingBox.getMinY()),
+                locationType
+        );
+        return this.getLocationsAlongPath(projectedPath, candidates, margin);
+    }
+
+    /**
+     * @param projectedPath The points making up the path WITH THE PROJECTION APPLIED
+     * @param candidates Candidate locations that have been filtered down by the quadtree
+     * @param margin The maximum distance in km that a returned location can be from the path
+     * @return The locations that are within `margin` of the path
+     */
+    private List<Location> getLocationsAlongPath(Coordinate[] projectedPath, List<Location> candidates, double margin) {
+        return candidates.parallelStream()
+                .filter(location -> Distance.pointToSegmentString(location.point, projectedPath) < margin)
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    private Coordinate[] applyProjectionToPath(List<Coordinate> path) {
+        return path.parallelStream().map(this.projection::apply).toArray(Coordinate[]::new);
+    }
+
+    /**
+     * @param projectedPath The points making up the path WITH THE PROJECTION APPLIED
+     * @param margin How much to expand the bounding box from the points
+     * @return The bounding box for the path expanded by the margin
+     */
+    private Envelope getBoundingBoxForPath(Coordinate[] projectedPath, double margin) {
+        Envelope boundingBox = new Envelope();
+        for (Coordinate c: projectedPath) boundingBox.expandToInclude(c);
+        boundingBox.expandBy(margin);
+        return boundingBox;
     }
 
     @SuppressWarnings("unchecked")
     public List<Location> getAsList() {
         return (List<Location>) this.quadtree.queryAll();
+    }
+
+    public int size() {
+        return this.quadtree.size();
+    }
+
+    public MapProjection getProjection() {
+        return this.projection;
     }
 }

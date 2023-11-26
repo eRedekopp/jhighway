@@ -1,29 +1,34 @@
+import com.graphhopper.GHRequest;
+import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
-import com.graphhopper.routing.Path;
+import com.graphhopper.ResponsePath;
+import com.graphhopper.util.shapes.GHPoint;
 import com.opencsv.exceptions.CsvValidationException;
+import org.locationtech.jts.geom.Coordinate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 public class JHighway {
 
     private final GraphHopper graphHopper;
 
-    private LocationContainer locations;
+    private final LocationContainer locations;
 
     private final Logger logger;
 
     public JHighway(
             String osmFilePath,
             String osmCompiledDirPath,
-            String locationCsvPath,
-            double centralMeridian
+            String locationCsvPath
     ) throws CsvValidationException, IOException {
         this.logger = LoggerFactory.getLogger(JHighway.class);
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
-        this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath, centralMeridian);
+        this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath);
     }
 
     /**
@@ -34,20 +39,38 @@ public class JHighway {
      * @return The path between the two locations
      * @throws RouteNotFoundException If no valid route can be found between the given locations
      */
-    public Path getPath(Location start, Location end) throws RouteNotFoundException {
-        return null; // TODO
+    public ResponsePath getPath(Coordinate start, Coordinate end) throws RouteNotFoundException {
+        logger.info("Processing path from " + start + " to " + end);
+        GHRequest request = new GHRequest(start.y, start.x, end.y, end.x);
+        request.setProfile("car");
+        GHResponse response = graphHopper.route(request);
+        if (response.hasErrors()) {
+            throw new RouteNotFoundException("from " + start + " to " + end + ". " + response.getErrors());
+        }
+
+        return response.getBest();
     }
 
-    /**
-     * Given a path, find all the locations that are along the path within the given margin.
-     *
-     * @param path The path along which we are finding locations
-     * @param margin The maximum distance in km that a returned location can be from the path
-     * @return All locations within the margin from the given path
-     */
-    public List<Location> getLocationsAlongPath(Path path, double margin) {
-        return null; // TODO
+    public List<Location> getLocationsAlongPath(ResponsePath path, double margin, int locationType) {
+        List<Coordinate> points = StreamSupport
+                .stream(path.getPoints().spliterator(), true)
+                .map(p -> new Coordinate(p.lon, p.lat))
+                .collect(Collectors.toUnmodifiableList());
+        return this.locations.getLocationsAlongPath(points, margin, locationType);
     }
 
-    public static class RouteNotFoundException extends RuntimeException { }
+    // TODO is there a way to eliminate this duplicate code?
+    public List<Location> getLocationsAlongPath(ResponsePath path, double margin) {
+        List<Coordinate> points = StreamSupport
+                .stream(path.getPoints().spliterator(), true)
+                .map(p -> new Coordinate(p.lon, p.lat))
+                .collect(Collectors.toUnmodifiableList());
+        return this.locations.getLocationsAlongPath(points, margin);
+    }
+
+    public static class RouteNotFoundException extends RuntimeException {
+        public RouteNotFoundException(String message) {
+            super(message);
+        }
+    }
 }

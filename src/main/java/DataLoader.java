@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 
 public class DataLoader {
@@ -26,15 +28,13 @@ public class DataLoader {
      * </ul>
      *
      * @param locationDataPath The path to the csv file with the location data
-     * @param centralMeridian A meridian roughly in the middle of the given locations, used in map projections
      * @throws IOException If something goes wrong reading the file
      * @throws CsvValidationException If the file does not have the expected data in the correct format
      */
     public static LocationQuadTree loadLocationsAsQuadtree(
-            String locationDataPath,
-            double centralMeridian
+            String locationDataPath
     ) throws IOException, CsvValidationException {
-        LocationQuadTree quadTree = new LocationQuadTree(new SinusoidalProjection(centralMeridian));
+        List<Location> locations = new LinkedList<>();
         logger.info("Loading location CSV data from " + locationDataPath);
         try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new FileReader(locationDataPath))) {
             for (Map<String, String> line = reader.readMap(); line != null; line = reader.readMap()) {
@@ -45,7 +45,7 @@ public class DataLoader {
                     type = Integer.parseInt(line.get("type"));
                     latitude = Double.parseDouble(line.get("latitude"));
                     longitude = Double.parseDouble(line.get("longitude"));
-                    quadTree.insert(new Location(id, latitude, longitude, type));
+                    locations.add(new Location(id, latitude, longitude, type));
                 }
                 catch (NumberFormatException e) {
                     CsvValidationException newEx = new CsvValidationException(e.getMessage() + "; line = " + line);
@@ -58,7 +58,13 @@ public class DataLoader {
             logger.error("Error reading from CSV file: ", e);
             throw e;
         }
-        return quadTree;
+        double maxLongitude = locations.stream().mapToDouble(Location::getLongitude).max().orElseThrow();
+        double minLongitude = locations.stream().mapToDouble(Location::getLongitude).min().orElseThrow();
+        double centralMeridian = minLongitude + (maxLongitude - minLongitude) / 2;
+        LocationQuadTree quadtree = new LocationQuadTree(new SinusoidalProjection(centralMeridian));
+        quadtree.insert(locations);
+        logger.info("Successfully loaded " + quadtree.size() + " entries.");
+        return quadtree;
     }
 
     /**

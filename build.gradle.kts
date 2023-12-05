@@ -6,6 +6,9 @@ group = "org.jhighway"
 version = "1.0-SNAPSHOT"
 
 repositories {
+    maven {
+        url=uri("https://repo.osgeo.org/repository/release")
+    }
     mavenCentral()
 }
 
@@ -15,6 +18,9 @@ dependencies {
     implementation("org.locationtech.jts:jts-core:1.19.0")
     implementation("org.slf4j:slf4j-api:2.0.9")
     implementation("org.slf4j:slf4j-simple:2.0.9")
+
+    implementation("org.geotools:gt-render:30.0")
+    implementation("org.geotools:gt-swing:30.0")
 
     testImplementation(platform("org.junit:junit-bom:5.9.1"))
     testImplementation("org.junit.jupiter:junit-jupiter")

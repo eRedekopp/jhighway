@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 public class Main {
 
@@ -31,20 +33,20 @@ public class Main {
                 33.5843933520001,
                 -101.843750403
         );
-        doOneTest(
-                "San Fransisco CA to Philadelphia PA",
-                37.7669235540001,
-                -122.442449569,
-                39.951358504,
-                -75.1609854289999
-        );
-        doOneTest(
-                "Minot ND to Bismarck ND",
-                48.2389766530001,
-                -101.306862,
-                46.812470112,
-                -100.769524467
-        );
+//        doOneTest(
+//                "San Fransisco CA to Philadelphia PA",
+//                37.7669235540001,
+//                -122.442449569,
+//                39.951358504,
+//                -75.1609854289999
+//        );
+//        doOneTest(
+//                "Minot ND to Bismarck ND",
+//                48.2389766530001,
+//                -101.306862,
+//                46.812470112,
+//                -100.769524467
+//        );
     }
 
     private static void doOneTest(String message, double fromLat, double fromLon, double toLat, double toLon) {
@@ -63,8 +65,15 @@ public class Main {
         List<Location> locations = jhighway.getLocationsAlongPath(path, 10);
         stopTime = System.currentTimeMillis();
         logger.info("Found " + locations.size() + " stops in " + (stopTime - startTime) + " milliseconds");
-        logger.info("Points: " + path.getPoints());
-        logger.info("Stops: " + locations);
+
+        Display.showResults(
+                message,
+                StreamSupport
+                        .stream(path.getPoints().spliterator(), true)
+                        .map(p -> new Coordinate(p.lon, p.lat))
+                        .collect(Collectors.toUnmodifiableList()),
+                locations
+        );
     }
 
 }

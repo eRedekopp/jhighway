@@ -19,6 +19,19 @@ public class SinusoidalProjection implements MapProjection {
         );
     }
 
+    @Override
+    public Coordinate unapply(Coordinate projected) {
+        return this.unapply(projected.y, projected.x);
+    }
+
+    @Override
+    public Coordinate unapply(double lat, double lon) {
+        return new Coordinate(
+                this.centralMeridian + (lon / Math.cos(lat)),
+                lat
+        );
+    }
+
     public double getCentralMeridian() {
         return centralMeridian;
     }

@@ -17,6 +17,12 @@ public class DataLoader {
 
     private static final Logger logger = LoggerFactory.getLogger(DataLoader.class);
 
+    public static LocationQuadTree loadLocationsAsQuadtree(
+            String locationDataPath
+    ) throws CsvValidationException, IOException {
+        return loadLocationsAsQuadtree(locationDataPath, true);
+    }
+
     /**
      * Load data from the provided locations CSV file.
      * The location data file must have the following headers:
@@ -28,11 +34,13 @@ public class DataLoader {
      * </ul>
      *
      * @param locationDataPath The path to the csv file with the location data
+     * @param useProjection If true, a sinusoidal map projection will be applied to the data in the tree
      * @throws IOException If something goes wrong reading the file
      * @throws CsvValidationException If the file does not have the expected data in the correct format
      */
     public static LocationQuadTree loadLocationsAsQuadtree(
-            String locationDataPath
+            String locationDataPath,
+            boolean useProjection
     ) throws IOException, CsvValidationException {
         List<Location> locations = new LinkedList<>();
         logger.info("Loading location CSV data from " + locationDataPath);
@@ -58,10 +66,19 @@ public class DataLoader {
             logger.error("Error reading from CSV file: ", e);
             throw e;
         }
-        double maxLongitude = locations.stream().mapToDouble(Location::getLongitude).max().orElseThrow();
-        double minLongitude = locations.stream().mapToDouble(Location::getLongitude).min().orElseThrow();
-        double centralMeridian = minLongitude + (maxLongitude - minLongitude) / 2;
-        LocationQuadTree quadtree = new LocationQuadTree(new SinusoidalProjection(centralMeridian));
+
+        MapProjection projection;
+        if (useProjection) {
+            double maxLongitude = locations.stream().mapToDouble(Location::getLongitude).max().orElseThrow();
+            double minLongitude = locations.stream().mapToDouble(Location::getLongitude).min().orElseThrow();
+            double centralMeridian = minLongitude + (maxLongitude - minLongitude) / 2;
+            projection = new SinusoidalProjection(centralMeridian);
+        }
+        else {
+            projection = new NoProjection();
+        }
+
+        LocationQuadTree quadtree = new LocationQuadTree(projection);
         quadtree.insert(locations);
         logger.info("Successfully loaded " + quadtree.size() + " entries.");
         return quadtree;

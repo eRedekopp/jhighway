@@ -21,11 +21,25 @@ public class Main {
         jhighway = new JHighway(
                 "/student/err291/us-latest.osm.pbf",
                 "/student/err291/gh-cache",
-                "/student/err291/allstays-and-restareas.csv"
+                "/student/err291/allstays-and-restareas.csv",
+                false
         );
         long stopTime = System.currentTimeMillis();
         logger.info("Done in " + ((stopTime - startTime) / 1000) +  " seconds");
+        doSomeFullTests();
+        // TODO now how do we order the stops by distance?
+    }
 
+    private static void doSomeQuadtreeTests() throws IOException {
+        List<Location> locations = jhighway.getLocationsWithinArea(
+                new Coordinate(-98.413548, 33.778506),
+                new Coordinate(-95.941624, 31.858242),
+                true
+        );
+        Display.showResults("Locations roughly around Dallas TX", locations);
+    }
+
+    private static void doSomeFullTests() throws IOException {
         doOneTest(
                 "Amarillo TX to Lubbock TX",
                 35.2023628310001,
@@ -33,23 +47,23 @@ public class Main {
                 33.5843933520001,
                 -101.843750403
         );
-//        doOneTest(
-//                "San Fransisco CA to Philadelphia PA",
-//                37.7669235540001,
-//                -122.442449569,
-//                39.951358504,
-//                -75.1609854289999
-//        );
-//        doOneTest(
-//                "Minot ND to Bismarck ND",
-//                48.2389766530001,
-//                -101.306862,
-//                46.812470112,
-//                -100.769524467
-//        );
+        doOneTest(
+                "San Fransisco CA to Philadelphia PA",
+                37.7669235540001,
+                -122.442449569,
+                39.951358504,
+                -75.1609854289999
+        );
+        doOneTest(
+                "Minot ND to Bismarck ND",
+                48.2389766530001,
+                -101.306862,
+                46.812470112,
+                -100.769524467
+        );
     }
 
-    private static void doOneTest(String message, double fromLat, double fromLon, double toLat, double toLon) {
+    private static void doOneTest(String message, double fromLat, double fromLon, double toLat, double toLon) throws IOException {
         logger.info("Running test: " + message);
         logger.info("Finding path...");
         long startTime = System.currentTimeMillis();
@@ -62,7 +76,7 @@ public class Main {
 
         logger.info("Finding stops along path...");
         startTime = System.currentTimeMillis();
-        List<Location> locations = jhighway.getLocationsAlongPath(path, 10);
+        List<Location> locations = jhighway.getLocationsAlongPath(path, 10, false);
         stopTime = System.currentTimeMillis();
         logger.info("Found " + locations.size() + " stops in " + (stopTime - startTime) + " milliseconds");
 

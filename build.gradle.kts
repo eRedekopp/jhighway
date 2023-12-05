@@ -21,6 +21,7 @@ dependencies {
 
     implementation("org.geotools:gt-render:30.0")
     implementation("org.geotools:gt-swing:30.0")
+    implementation("org.geotools:gt-shapefile:30.0")
 
     testImplementation(platform("org.junit:junit-bom:5.9.1"))
     testImplementation("org.junit.jupiter:junit-jupiter")

@@ -7,10 +7,20 @@ import org.locationtech.jts.geom.Coordinate;
 public class NoProjection implements MapProjection {
     @Override
     public Coordinate apply(Coordinate actual) {
-        return apply(actual.y, actual.x);
+        return this.apply(actual.y, actual.x);
     }
 
     public Coordinate apply(double lat, double lon) {
-        return new Coordinate(lat, lon);
+        return new Coordinate(lon, lat);
+    }
+
+    @Override
+    public Coordinate unapply(Coordinate projected) {
+        return this.unapply(projected.y, projected.x);
+    }
+
+    @Override
+    public Coordinate unapply(double lat, double lon) {
+        return new Coordinate(lon, lat);
     }
 }

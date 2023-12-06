@@ -3,11 +3,13 @@ import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
 import com.graphhopper.ResponsePath;
 import com.opencsv.exceptions.CsvValidationException;
-import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.*;
+import org.locationtech.jts.linearref.LengthIndexedLine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -42,6 +44,12 @@ public class JHighway {
         this.logger = LoggerFactory.getLogger(JHighway.class);
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
         this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath, useProjection);
+    }
+
+    public RoutePlanningData planRoute(Coordinate start, Coordinate end, double marginKm) throws RouteNotFoundException {
+        ResponsePath ghPath = this.getPath(start, end);
+        List<Location> locations = this.getLocationsAlongPath(ghPath, marginKm, true);
+        return this.sortByDistanceAlongPath(ghPath, locations);
     }
 
     /**
@@ -137,6 +145,22 @@ public class JHighway {
         }
 
         return locations;
+    }
+
+    public RoutePlanningData sortByDistanceAlongPath(ResponsePath path, List<Location> locations) {
+        GeometryFactory factory = new GeometryFactory();
+        LengthIndexedLine line = new LengthIndexedLine( // LengthIndexedLine representing `path`
+                factory.createLineString(
+                        StreamSupport.stream(path.getPoints().spliterator(), true)
+                                .map(p -> new Coordinate(p.lon, p.lat))
+                                .toArray(Coordinate[]::new)
+                )
+        );
+        LocationAlongPath[] locationsAlongPath = locations.parallelStream()
+                .map(l -> l.alongPath(line.project(l.point)))
+                .sorted(Comparator.comparingDouble(l -> l.pathOffset))
+                .toArray(LocationAlongPath[]::new);
+        return new RoutePlanningData(locationsAlongPath, line, path.getDistance());
     }
 
     private List<Location> undoProjection(List<Location> projected) {

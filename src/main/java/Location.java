@@ -29,4 +29,8 @@ public class Location {
     public Location withPoint(Coordinate point) {
         return new Location(this.id, this.type, point);
     }
+
+    public LocationAlongPath alongPath(double distanceAlongPath) {
+        return new LocationAlongPath(this.id, this.type, this.point, distanceAlongPath);
+    }
 }

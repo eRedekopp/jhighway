@@ -15,8 +15,6 @@ import java.util.stream.Stream;
  */
 public class LocationQuadTree implements LocationContainer {
 
-    private static final double ONE_DEGREE_LON_AT_EQUATOR_KMS = 111.321;
-
     private final Logger logger;
 
     private final Quadtree quadtree;
@@ -70,7 +68,7 @@ public class LocationQuadTree implements LocationContainer {
 
     public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin) {
         Coordinate[] projectedPath = this.applyProjectionToPath(path);
-        margin = this.kmsToDegrees(margin, projectedPath);
+        margin = GeoUtils.kmsToDegrees(margin, projectedPath);
         Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
         List<Location> candidates = this.queryRegion(
                 new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
@@ -82,7 +80,7 @@ public class LocationQuadTree implements LocationContainer {
     // TODO is there a way to eliminate this duplicate code?
     public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin, int locationType) {
         Coordinate[] projectedPath = this.applyProjectionToPath(path);
-        margin = this.kmsToDegrees(margin, projectedPath);
+        margin = GeoUtils.kmsToDegrees(margin, projectedPath);
         Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
         List<Location> candidates = this.queryRegion(
                 new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
@@ -90,15 +88,6 @@ public class LocationQuadTree implements LocationContainer {
                 locationType
         );
         return this.getLocationsAlongPath(projectedPath, candidates, margin);
-    }
-
-    private double kmsToDegrees(double kms, Coordinate[] points) {
-        return kms / getWidthOfDegreeLatitudeOnPath(points);
-    }
-
-    private double getWidthOfDegreeLatitudeOnPath(Coordinate[] points) {
-        double widestLat = Arrays.stream(points).mapToDouble(p -> Math.abs(p.y)).min().orElseThrow();
-        return Math.cos(Math.toRadians(widestLat)) * ONE_DEGREE_LON_AT_EQUATOR_KMS;
     }
 
     /**

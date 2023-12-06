@@ -23,12 +23,13 @@ import org.locationtech.jts.geom.GeometryFactory;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class Display {
 
-    private static Layer makeLocationPoints(List<Location> locations, Color color, int id) {
+    private static Layer makeLocationPoints(List<? extends Location> locations, Color color, int id) {
         return makePoints(
                 locations.stream().map(l -> l.point).collect(Collectors.toUnmodifiableList()),
                 color,
@@ -41,6 +42,7 @@ public class Display {
         ftb.setName("point");
         ftb.setCRS(DefaultGeographicCRS.WGS84);
         ftb.add("location", Point.class);
+        ftb.add("color", Color.class);
         SimpleFeatureType featureType = ftb.buildFeatureType();
         SimpleFeatureBuilder builder = new SimpleFeatureBuilder(featureType);
         GeometryFactory geometryFactory = JTSFactoryFinder.getGeometryFactory();
@@ -51,9 +53,29 @@ public class Display {
             builder.add(point);
             SimpleFeature feature = builder.buildFeature("points" + i++);
             featureCollection.add(feature);
+            feature.setAttribute("color", color);
         }
         Style style = SLD.createSimpleStyle(featureType, color);
         return new FeatureLayer(featureCollection, style);
+    }
+
+    private static List<Layer> makeGradedPoints(List<? extends Location> points, int id) {
+        List<Layer> layers = new ArrayList<>(points.size());
+        int i = 0;
+        for (Location point : points) {
+            layers.add(makePoints(List.of(point.point), makeColor(i, points.size()), id + i));
+            i++;
+        }
+        return layers;
+    }
+
+    private static Color makeColor(int i, int size) {
+        double prop = (double) i / size;
+        return new Color(
+                (int) (prop * 255),
+                0,
+                0
+        );
     }
 
     private static Layer makePath(List<Coordinate> path, Color color) {
@@ -85,7 +107,11 @@ public class Display {
         showResults(title, null, locations);
     }
 
-    public static void showResults(String title, List<Coordinate> path, List<Location> locationsAlongPath) throws IOException {
+    public static void showResults(String title, RoutePlanningData result) throws IOException {
+        showResults(title, result.getPathPoints(), result.getLocationsSortedByDistance());
+    }
+
+    public static void showResults(String title, List<Coordinate> path, List<? extends Location> locationsAlongPath) throws IOException {
         MapContent map = new MapContent();
         map.setTitle(title);
 
@@ -104,8 +130,14 @@ public class Display {
         }
 
         if (!locationsAlongPath.isEmpty()) {
-            Layer locations = makeLocationPoints(locationsAlongPath, Color.GREEN, 0);
-            map.addLayer(locations);
+            if (locationsAlongPath.get(0) instanceof LocationAlongPath) {
+                List<Layer> locations = makeGradedPoints(locationsAlongPath, 10);
+                locations.forEach(map::addLayer);
+            }
+            else {
+                Layer locations = makeLocationPoints(locationsAlongPath, Color.GREEN, 0);
+                map.addLayer(locations);
+            }
         }
 
         JMapFrame.showMap(map);

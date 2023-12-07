@@ -20,24 +20,20 @@ public class LocationQuadTree implements LocationContainer {
 
     private final Quadtree quadtree;
 
-    private final MapProjection projection;
-
-    public LocationQuadTree(MapProjection projection) {
+    public LocationQuadTree() {
         this.quadtree = new Quadtree();
-        this.projection = projection;
         this.logger = LoggerFactory.getLogger(LocationQuadTree.class);
     }
 
-    public LocationQuadTree(MapProjection projection, List<Location> locations) {
-        this(projection);
+    public LocationQuadTree(List<Location> locations) {
+        this();
         this.insert(locations);
     }
 
     public void insert(Location location) {
-        Coordinate projected = this.projection.apply(location.point);
         this.quadtree.insert(
-                new Envelope(projected),
-                location.withPoint(projected)
+                new Envelope(location.point),
+                location
         );
     }
 
@@ -59,36 +55,32 @@ public class LocationQuadTree implements LocationContainer {
 
     @SuppressWarnings("unchecked")
     private Stream<Location> queryRegionAsStream(Coordinate topLeft, Coordinate bottomRight) {
-        topLeft = this.projection.apply(topLeft);
-        bottomRight = this.projection.apply(bottomRight);
         Envelope envelope = new Envelope(topLeft, bottomRight);
         return this.quadtree.query(envelope)
                 .stream()
                 .filter(l -> envelope.contains(((Location) l).point));
     }
 
-    public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin) {
-        Coordinate[] projectedPath = this.applyProjectionToPath(path);
-        margin = GeoUtils.kmsToDegrees(margin, projectedPath);
-        Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
+    public List<Location> getLocationsAlongPath(Coordinate[] path, double margin) {
+        margin = GeoUtils.kmsToDegrees(margin, path);
+        Envelope boundingBox = this.getBoundingBoxForPath(path, margin);
         List<Location> candidates = this.queryRegion(
                 new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
                 new Coordinate(boundingBox.getMaxX(), boundingBox.getMinY())
         );
-        return this.getLocationsAlongPath(projectedPath, candidates, margin);
+        return this.getLocationsAlongPath(path, candidates, margin);
     }
 
     // TODO is there a way to eliminate this duplicate code?
-    public List<Location> getLocationsAlongPath(List<Coordinate> path, double margin, int locationType) {
-        Coordinate[] projectedPath = this.applyProjectionToPath(path);
-        margin = GeoUtils.kmsToDegrees(margin, projectedPath);
-        Envelope boundingBox = this.getBoundingBoxForPath(projectedPath, margin);
+    public List<Location> getLocationsAlongPath(Coordinate[] path, double margin, int locationType) {
+        margin = GeoUtils.kmsToDegrees(margin, path);
+        Envelope boundingBox = this.getBoundingBoxForPath(path, margin);
         List<Location> candidates = this.queryRegion(
                 new Coordinate(boundingBox.getMinX(), boundingBox.getMaxY()),
                 new Coordinate(boundingBox.getMaxX(), boundingBox.getMinY()),
                 locationType
         );
-        return this.getLocationsAlongPath(projectedPath, candidates, margin);
+        return this.getLocationsAlongPath(path, candidates, margin);
     }
 
     /**
@@ -101,10 +93,6 @@ public class LocationQuadTree implements LocationContainer {
         return candidates.parallelStream()
                 .filter(location -> Distance.pointToSegmentString(location.point, projectedPath) < margin)
                 .collect(Collectors.toUnmodifiableList());
-    }
-
-    private Coordinate[] applyProjectionToPath(List<Coordinate> path) {
-        return path.parallelStream().map(this.projection::apply).toArray(Coordinate[]::new);
     }
 
     /**
@@ -126,9 +114,5 @@ public class LocationQuadTree implements LocationContainer {
 
     public int size() {
         return this.quadtree.size();
-    }
-
-    public MapProjection getProjection() {
-        return this.projection;
     }
 }

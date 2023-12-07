@@ -49,7 +49,7 @@ public interface LocationContainer {
      * @param margin The maximum distance in km that a returned location can be from the path
      * @return All locations within the margin from the given path
      */
-    List<Location> getLocationsAlongPath(List<Coordinate> path, double margin);
+    List<Location> getLocationsAlongPath(Coordinate[] path, double margin);
 
     /**
      * Given a path, find all the locations of the given type that are along the path within the given margin.
@@ -61,7 +61,7 @@ public interface LocationContainer {
      * @param locationType An int identifying the type of location to be considered
      * @return All locations of the given type within the margin from the given path
      */
-    List<Location> getLocationsAlongPath(List<Coordinate> path, double margin, int locationType);
+    List<Location> getLocationsAlongPath(Coordinate[] path, double margin, int locationType);
 
     /**
      * @return All items in the container as a list.  Note: locations will have the map projection applied
@@ -72,9 +72,4 @@ public interface LocationContainer {
      * @return The number of elements in this container
      */
     int size();
-
-    /**
-     * @return The map projection used for points in this container
-     */
-    MapProjection getProjection();
 }

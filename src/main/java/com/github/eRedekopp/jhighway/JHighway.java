@@ -29,28 +29,14 @@ public class JHighway {
             String osmCompiledDirPath,
             String locationCsvPath
     ) throws CsvValidationException, IOException {
-        this(
-                osmFilePath,
-                osmCompiledDirPath,
-                locationCsvPath,
-                true
-        );
-    }
-
-    public JHighway(
-            String osmFilePath,
-            String osmCompiledDirPath,
-            String locationCsvPath,
-            boolean useProjection
-    ) throws CsvValidationException, IOException {
         this.logger = LoggerFactory.getLogger(JHighway.class);
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
-        this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath, useProjection);
+        this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath);
     }
 
     public RoutePlanningData planRoute(Coordinate start, Coordinate end, double marginKm) throws RouteNotFoundException {
         ResponsePath ghPath = this.getPath(start, end);
-        List<Location> locations = this.getLocationsAlongPath(ghPath, marginKm, true);
+        List<Location> locations = this.getLocationsAlongPath(ghPath, marginKm);
         return this.sortByDistanceAlongPath(ghPath, locations);
     }
 
@@ -74,25 +60,16 @@ public class JHighway {
         return response.getBest();
     }
 
-    public List<Location> getLocationsWithinArea(Coordinate topLeft, Coordinate bottomRight, boolean undoProjection) {
+    public List<Location> getLocationsWithinArea(Coordinate topLeft, Coordinate bottomRight) {
         List<Location> locations = this.locations.queryRegion(topLeft, bottomRight);
-        if (undoProjection) {
-            locations = this.undoProjection(locations);
-        }
         return locations;
     }
 
     /**
-     * @param undoProjection Should we undo any map projections applied by JHighway? Use `true` if you will be
-     *                       using the lat and lon of the returned Locations, or `false` if you only care about
-     *                       their IDs. Using `true` comes with extra computational cost.
      * @return All locations stored in this JHighway
      */
-    public List<Location> getLocations(boolean undoProjection) {
+    public List<Location> getLocations() {
         List<Location> locations = this.locations.getAsList();
-        if (undoProjection) {
-            locations = this.undoProjection(locations);
-        }
         return locations;
     }
 
@@ -113,16 +90,11 @@ public class JHighway {
             int locationType,
             boolean undoProjection
     ) {
-        List<Coordinate> points = StreamSupport
+        Coordinate[] points = StreamSupport
                 .stream(path.getPoints().spliterator(), true)
                 .map(p -> new Coordinate(p.lon, p.lat))
-                .collect(Collectors.toUnmodifiableList());
-        List<Location> locations = this.locations.getLocationsAlongPath(points, margin, locationType);
-        if (undoProjection) {
-            locations = this.undoProjection(locations);
-        }
-
-        return locations;
+                .toArray(Coordinate[]::new);
+        return this.locations.getLocationsAlongPath(points, margin, locationType);
     }
 
     /**
@@ -130,23 +102,15 @@ public class JHighway {
      *
      * @param path The path
      * @param margin The maximum distance that a returned location can be from the path, in km
-     * @param undoProjection Should we undo any map projections applied by JHighway? Use `true` if you will be
-     *                       using the lat and lon of the returned Locations, or `false` if you only care about
-     *                       their IDs. Using `true` comes with extra computational cost.
      * @return All locations that are within the margin from the path
      */
     // TODO is there a way to eliminate this duplicate code?
-    public List<Location> getLocationsAlongPath(ResponsePath path, double margin, boolean undoProjection) {
-        List<Coordinate> points = StreamSupport
+    public List<Location> getLocationsAlongPath(ResponsePath path, double margin) {
+        Coordinate[] points = StreamSupport
                 .stream(path.getPoints().spliterator(), true)
                 .map(p -> new Coordinate(p.lon, p.lat))
-                .collect(Collectors.toUnmodifiableList());
-        List<Location> locations = this.locations.getLocationsAlongPath(points, margin);
-        if (undoProjection) {
-            locations = this.undoProjection(locations);
-        }
-
-        return locations;
+                .toArray(Coordinate[]::new);
+        return this.locations.getLocationsAlongPath(points, margin);
     }
 
     public RoutePlanningData sortByDistanceAlongPath(ResponsePath path, List<Location> locations) {
@@ -163,12 +127,6 @@ public class JHighway {
                 .sorted(Comparator.comparingDouble(l -> l.pathOffset))
                 .toArray(LocationAlongPath[]::new);
         return new RoutePlanningData(locationsAlongPath, line, path.getDistance());
-    }
-
-    private List<Location> undoProjection(List<Location> projected) {
-        return projected.stream()
-                .map(l -> l.withPoint(this.locations.getProjection().unapply(l.point)))
-                .collect(Collectors.toUnmodifiableList());
     }
 
     public static class RouteNotFoundException extends RuntimeException {

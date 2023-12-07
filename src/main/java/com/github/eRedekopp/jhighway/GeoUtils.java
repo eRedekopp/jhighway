@@ -4,7 +4,7 @@ import org.locationtech.jts.geom.Coordinate;
 
 import java.util.Arrays;
 
-public class GeoUtils {
+class GeoUtils {
 
     public static final double ONE_DEGREE_LON_AT_EQUATOR_KMS = 111.321;
 

@@ -1,3 +1,5 @@
+package com.github.eRedekopp.jhighway;
+
 import com.graphhopper.GHRequest;
 import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;

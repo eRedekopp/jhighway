@@ -1,3 +1,5 @@
+package com.github.eRedekopp.jhighway;
+
 import com.graphhopper.GraphHopper;
 import com.graphhopper.config.CHProfile;
 import com.graphhopper.config.Profile;

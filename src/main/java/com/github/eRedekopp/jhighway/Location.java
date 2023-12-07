@@ -1,3 +1,5 @@
+package com.github.eRedekopp.jhighway;
+
 import org.locationtech.jts.geom.Coordinate;
 
 public class Location {

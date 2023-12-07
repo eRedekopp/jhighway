@@ -22,16 +22,32 @@ public class JHighway {
 
     private final LocationContainer locations;
 
-    private final Logger logger;
+    private final Logger logger = LoggerFactory.getLogger(JHighway.class);
 
     public JHighway(
             String osmFilePath,
             String osmCompiledDirPath,
             String locationCsvPath
     ) throws CsvValidationException, IOException {
-        this.logger = LoggerFactory.getLogger(JHighway.class);
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
         this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath);
+    }
+
+    public JHighway(
+            String osmFilePath,
+            String osmCompiledDirPath,
+            List<Location> locations
+    ) {
+        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
+        this.locations = new LocationQuadTree(locations);
+    }
+
+    public JHighway(String osmFilePath, String osmCompiledDirPath) {
+        this(osmFilePath, osmCompiledDirPath, List.of());
+    }
+
+    public void insert(Location location) {
+        this.locations.insert(location);
     }
 
     public RoutePlanningData planRoute(Coordinate start, Coordinate end, double marginKm) throws RouteNotFoundException {
@@ -61,16 +77,14 @@ public class JHighway {
     }
 
     public List<Location> getLocationsWithinArea(Coordinate topLeft, Coordinate bottomRight) {
-        List<Location> locations = this.locations.queryRegion(topLeft, bottomRight);
-        return locations;
+        return this.locations.queryRegion(topLeft, bottomRight);
     }
 
     /**
      * @return All locations stored in this JHighway
      */
     public List<Location> getLocations() {
-        List<Location> locations = this.locations.getAsList();
-        return locations;
+        return this.locations.getAsList();
     }
 
     /**

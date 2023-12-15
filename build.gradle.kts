@@ -23,13 +23,20 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
 }
 
-
 gradle.taskGraph.whenReady {
-    val task = this.allTasks.find { it.name.endsWith(".main()") } as? JavaExec // or whatever other method your Main class runs
+    val task = this.allTasks.find { it.name.endsWith(".main()") } as? JavaExec
     task?.let {
         it.setExecutable(it.javaLauncher.get().executablePath.asFile.absolutePath)
     }
 }
+
+tasks.withType<Jar> {
+        duplicatesStrategy = DuplicatesStrategy.WARN
+        from({
+            configurations.runtimeClasspath.get().filter { it.name.endsWith("jar") }.map { zipTree(it) }
+        }).exclude("META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/LICENSE.txt")
+}
+
 tasks.test {
     useJUnitPlatform()
 }

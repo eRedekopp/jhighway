@@ -1,6 +1,7 @@
 package com.github.eRedekopp.jhighway;
 
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.linearref.LengthIndexedLine;
 
 import java.util.Arrays;
@@ -48,7 +49,7 @@ public class RoutePlanningData {
         if (this.path.getEndIndex() > dist + pointDistance) {
             stopIdx = Arrays.binarySearch(
                     this.locationsSortedByDistance,
-                    new LocationAlongPath(-1, 0, point, pointDistance + dist),
+                    new LocationAlongPath(-1, 0, null, pointDistance + dist),
                     Comparator.comparingDouble(l -> l.pathOffset)
             );
             if (stopIdx < 0) stopIdx = -1 * stopIdx - 1;
@@ -61,14 +62,51 @@ public class RoutePlanningData {
         return Arrays.asList(Arrays.copyOfRange(this.locationsSortedByDistance, startIdx, stopIdx));
     }
 
-    private double kmsToDegreesAlongPath(double kms) {
+    public double kmsToDegreesAlongPath(double kms) {
         double totalKms = this.lengthMeters / 1000;
         double travelDistancePropOfRoute = Double.min(1, kms / totalKms);
         return travelDistancePropOfRoute * (this.path.getEndIndex() - this.path.getStartIndex());
     }
 
+    public double degreesAlongPathToKms(double degs) {
+        double totalKms = this.lengthMeters / 1000;
+        double travelDistancePropOfRoute = Double.min(1, degs / (this.path.getEndIndex() - this.path.getStartIndex()));
+        return travelDistancePropOfRoute * totalKms;
+    }
+
     public List<LocationAlongPath> getLocationsSortedByDistance() {
         return Arrays.asList(this.locationsSortedByDistance);
+    }
+
+    public Coordinate[] getPathPointsAfter(double lat, double lon) {
+        double idx = this.path.indexOf(new Coordinate(lon, lat));
+        Geometry subline = this.path.extractLine(idx, this.path.getEndIndex());
+        return subline.getCoordinates();
+    }
+
+    public Coordinate[] getPathPointsBetween(double startLat, double startLon, double endLat, double endLon) {
+        double startIdx = this.path.indexOf(new Coordinate(startLon, startLat));
+        double stopIdx = this.path.indexOf(new Coordinate(endLon, endLat));
+        Geometry subline = this.path.extractLine(startIdx, stopIdx);
+        return subline.getCoordinates();
+    }
+
+    public Coordinate getPointAtOffset(double distKms) {
+        return this.path.extractPoint(distKms);
+    }
+
+    public Coordinate getPointAtOffsetFrom(double lat, double lon, double distKms) {
+        double dist = this.kmsToDegreesAlongPath(distKms);
+        Coordinate start = new Coordinate(lon, lat);
+        double startDist = this.path.indexOf(start);
+        return this.path.extractPoint(startDist + dist);
+    }
+
+    public double getDistanceBetween(double fromLat, double fromLon, double toLat, double toLon) {
+        Coordinate from = new Coordinate(fromLon, fromLat);
+        Coordinate to = new Coordinate(toLon, toLat);
+        double distDegs = this.path.indexOf(to) - this.path.indexOf(from);
+        return this.degreesAlongPathToKms(distDegs);
     }
 
     public LengthIndexedLine getPath() {

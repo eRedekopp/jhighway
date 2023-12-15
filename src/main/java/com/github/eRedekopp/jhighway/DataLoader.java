@@ -79,16 +79,30 @@ public class DataLoader {
      */
     public static GraphHopper loadGraphHopper(
             String osmFilePath,
-            String compiledGraphPath
+            String compiledGraphPath,
+            boolean isPerformanceMode
     ) throws IllegalStateException, IllegalArgumentException {
         GraphHopper graphHopper = new GraphHopper();
         graphHopper.setOSMFile(osmFilePath);
         graphHopper.setGraphHopperLocation(compiledGraphPath);
-        graphHopper.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
-        graphHopper.getCHPreparationHandler().setCHProfiles(new CHProfile("car"));
+        if (isPerformanceMode) {
+            configureForPerformance(graphHopper);
+        }
+        else {
+            configureForEfficiency(graphHopper);
+        }
         logger.info("Importing or loading highway data. OSM file: " + osmFilePath + " Graph dir: " + compiledGraphPath);
         graphHopper.importOrLoad();
         logger.info("Done importing highway data");
         return graphHopper;
+    }
+
+    private static void configureForEfficiency(GraphHopper gh) {
+        gh.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
+    }
+
+    private static void configureForPerformance(GraphHopper gh) {
+        gh.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
+        gh.getCHPreparationHandler().setCHProfiles(new CHProfile("car"));
     }
 }

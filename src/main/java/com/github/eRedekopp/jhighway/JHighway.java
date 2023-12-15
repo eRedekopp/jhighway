@@ -4,6 +4,7 @@ import com.graphhopper.GHRequest;
 import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
 import com.graphhopper.ResponsePath;
+import com.graphhopper.util.Parameters;
 import com.opencsv.exceptions.CsvValidationException;
 import org.locationtech.jts.geom.*;
 import org.locationtech.jts.linearref.LengthIndexedLine;
@@ -22,28 +23,34 @@ public class JHighway {
 
     private final LocationContainer locations;
 
+    private final boolean isPerformanceMode;
+
     private final Logger logger = LoggerFactory.getLogger(JHighway.class);
 
     public JHighway(
             String osmFilePath,
             String osmCompiledDirPath,
-            String locationCsvPath
+            String locationCsvPath,
+            boolean isPerformanceMode
     ) throws CsvValidationException, IOException {
-        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
+        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
         this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath);
+        this.isPerformanceMode = isPerformanceMode;
     }
 
     public JHighway(
             String osmFilePath,
             String osmCompiledDirPath,
-            List<Location> locations
+            List<Location> locations,
+            boolean isPerformanceMode
     ) {
-        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath);
+        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
         this.locations = new LocationQuadTree(locations);
+        this.isPerformanceMode = isPerformanceMode;
     }
 
-    public JHighway(String osmFilePath, String osmCompiledDirPath) {
-        this(osmFilePath, osmCompiledDirPath, List.of());
+    public JHighway(String osmFilePath, String osmCompiledDirPath, boolean isPerformanceMode) {
+        this(osmFilePath, osmCompiledDirPath, List.of(), isPerformanceMode);
     }
 
     public void insert(Location location) {
@@ -54,6 +61,10 @@ public class JHighway {
         ResponsePath ghPath = this.getPath(start, end);
         List<Location> locations = this.getLocationsAlongPath(ghPath, marginKm);
         return this.sortByDistanceAlongPath(ghPath, locations);
+    }
+
+    public RoutePlanningData planRoute(double fromLat, double fromLon, double toLat, double toLon, double marginKm) throws RouteNotFoundException {
+        return this.planRoute(new Coordinate(fromLon, fromLat), new Coordinate(toLon, toLat), marginKm);
     }
 
     /**
@@ -68,6 +79,10 @@ public class JHighway {
         logger.info("Processing path from " + start + " to " + end);
         GHRequest request = new GHRequest(start.y, start.x, end.y, end.x);
         request.setProfile("car");
+        if (!isPerformanceMode) {
+            request.setAlgorithm(Parameters.Algorithms.ASTAR_BI);
+            request.putHint(Parameters.CH.DISABLE, true);
+        }
         GHResponse response = graphHopper.route(request);
         if (response.hasErrors()) {
             throw new RouteNotFoundException("from " + start + " to " + end + ". " + response.getErrors());
@@ -93,16 +108,12 @@ public class JHighway {
      * @param path The path
      * @param margin The maximum distance that a returned location can be from the path, in km
      * @param locationType The type of location to be returned
-     * @param undoProjection Should we undo any map projections applied by JHighway? Use `true` if you will be
-     *                       using the lat and lon of the returned Locations, or `false` if you only care about
-     *                       their IDs. Using `true` comes with extra computational cost.
      * @return All locations that are within the margin from the path
      */
     public List<Location> getLocationsAlongPath(
             ResponsePath path,
             double margin,
-            int locationType,
-            boolean undoProjection
+            int locationType
     ) {
         Coordinate[] points = StreamSupport
                 .stream(path.getPoints().spliterator(), true)

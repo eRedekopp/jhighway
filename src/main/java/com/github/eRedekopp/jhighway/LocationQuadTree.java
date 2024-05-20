@@ -62,7 +62,6 @@ public class LocationQuadTree implements LocationContainer {
     }
 
     public List<Location> getLocationsAlongPath(Coordinate[] path, double margin) {
-        if (path.length < 3) return List.of();
         margin = GeoUtils.kmsToDegrees(margin, path);
         Envelope boundingBox = this.getBoundingBoxForPath(path, margin);
         List<Location> candidates = this.queryRegion(
@@ -74,7 +73,6 @@ public class LocationQuadTree implements LocationContainer {
 
     // TODO is there a way to eliminate this duplicate code?
     public List<Location> getLocationsAlongPath(Coordinate[] path, double margin, int locationType) {
-        if (path.length < 3) return List.of();
         margin = GeoUtils.kmsToDegrees(margin, path);
         Envelope boundingBox = this.getBoundingBoxForPath(path, margin);
         List<Location> candidates = this.queryRegion(

@@ -5,7 +5,10 @@ import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
 import com.graphhopper.ResponsePath;
 import com.graphhopper.util.Parameters;
+import com.graphhopper.util.shapes.GHPoint3D;
 import com.opencsv.exceptions.CsvValidationException;
+import org.jetbrains.annotations.NotNull;
+import org.locationtech.jts.algorithm.Distance;
 import org.locationtech.jts.geom.*;
 import org.locationtech.jts.linearref.LengthIndexedLine;
 import org.slf4j.Logger;
@@ -28,9 +31,9 @@ public class JHighway {
     private final Logger logger = LoggerFactory.getLogger(JHighway.class);
 
     public JHighway(
-            String osmFilePath,
-            String osmCompiledDirPath,
-            String locationCsvPath,
+            @NotNull String osmFilePath,
+            @NotNull String osmCompiledDirPath,
+            @NotNull String locationCsvPath,
             boolean isPerformanceMode
     ) throws CsvValidationException, IOException {
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
@@ -39,9 +42,9 @@ public class JHighway {
     }
 
     public JHighway(
-            String osmFilePath,
-            String osmCompiledDirPath,
-            List<Location> locations,
+            @NotNull String osmFilePath,
+            @NotNull String osmCompiledDirPath,
+            @NotNull List<Location> locations,
             boolean isPerformanceMode
     ) {
         this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
@@ -49,7 +52,11 @@ public class JHighway {
         this.isPerformanceMode = isPerformanceMode;
     }
 
-    public JHighway(String osmFilePath, String osmCompiledDirPath, boolean isPerformanceMode) {
+    public JHighway(
+            @NotNull String osmFilePath,
+            @NotNull String osmCompiledDirPath,
+            boolean isPerformanceMode
+    ) {
         this(osmFilePath, osmCompiledDirPath, List.of(), isPerformanceMode);
     }
 
@@ -139,19 +146,20 @@ public class JHighway {
     }
 
     public RoutePlanningData sortByDistanceAlongPath(ResponsePath path, List<Location> locations) {
-        GeometryFactory factory = new GeometryFactory();
-        LengthIndexedLine line = new LengthIndexedLine( // LengthIndexedLine representing `path`
-                factory.createLineString(
-                        StreamSupport.stream(path.getPoints().spliterator(), true)
-                                .map(p -> new Coordinate(p.lon, p.lat))
-                                .toArray(Coordinate[]::new)
-                )
-        );
-        LocationAlongPath[] locationsAlongPath = locations.parallelStream()
-                .map(l -> l.alongPath(line.project(l.point)))
-                .sorted(Comparator.comparingDouble(l -> l.pathOffset))
-                .toArray(LocationAlongPath[]::new);
-        return new RoutePlanningData(locationsAlongPath, line, path.getDistance());
+        if (path.getPoints().size() == 1) {
+            GHPoint3D ghPoint = path.getPoints().get(0);
+            Coordinate coord = new Coordinate(ghPoint.lon, ghPoint.lat);
+            return new PointRoutePlanningData(locations, coord);
+        }
+        else {
+            return new PathRoutePlanningData(
+                    locations,
+                    StreamSupport.stream(path.getPoints().spliterator(), true)
+                            .map(p -> new Coordinate(p.lon, p.lat))
+                            .toArray(Coordinate[]::new),
+                    path.getDistance()
+            );
+        }
     }
 
     public static class RouteNotFoundException extends RuntimeException {

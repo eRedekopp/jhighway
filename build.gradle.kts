@@ -39,4 +39,6 @@ tasks.withType<Jar> {
 
 tasks.test {
     useJUnitPlatform()
+    minHeapSize = "1g"
+    maxHeapSize = "8g"
 }

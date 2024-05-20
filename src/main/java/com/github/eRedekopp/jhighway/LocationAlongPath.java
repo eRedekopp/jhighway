@@ -15,4 +15,21 @@ public class LocationAlongPath extends Location {
         super(id, type, point);
         this.pathOffset = pathOffset;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!super.equals(other)) return false;
+        else if (!(other instanceof LocationAlongPath)) return false;
+        else return ((LocationAlongPath) other).pathOffset == this.pathOffset;
+    }
+
+    @Override
+    public String toString() {
+        return "LocationAlongPath{" +
+                "pathOffset=" + pathOffset +
+                ", id=" + id +
+                ", type=" + type +
+                ", point=" + point +
+                '}';
+    }
 }

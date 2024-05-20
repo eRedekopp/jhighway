@@ -35,4 +35,22 @@ public class Location {
     public LocationAlongPath alongPath(double distanceAlongPath) {
         return new LocationAlongPath(this.id, this.type, this.point, distanceAlongPath);
     }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (!(obj instanceof Location)) return false;
+        Location loc = (Location) obj;
+        return loc.id == this.id
+                && loc.type == this.type
+                && loc.point.equals(this.point);
+    }
+
+    @Override
+    public String toString() {
+        return "Location{" +
+                "id=" + id +
+                ", type=" + type +
+                ", point=" + point +
+                '}';
+    }
 }

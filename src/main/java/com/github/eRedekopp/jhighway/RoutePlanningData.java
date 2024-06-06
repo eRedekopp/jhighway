@@ -37,7 +37,7 @@ public abstract class RoutePlanningData {
 
     /**
      * Do anything required to initialize the points of this path
-     * @param points
+     * @param points The points of this path
      */
     protected abstract void initializePoints(Coordinate[] points);
 
@@ -70,9 +70,7 @@ public abstract class RoutePlanningData {
      * and return the points along the path between them. If the two points have the
      * same nearest path point, return an array containing that point twice. Only the
      * literal path points are returned in the middle of the array, but the start or
-     * end may be a computed point. This method always returns points in sequential order
-     * starting from `this.getStartPoint` to `this.getEndPoint`, and may be backward if the
-     * provided startPoint is after the provided endPoint.
+     * end may be a computed point.
      *
      * @param startLat The latitude of the starting point.
      * @param startLon The longitude of the starting point.

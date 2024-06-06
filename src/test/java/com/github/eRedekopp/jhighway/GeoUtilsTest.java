@@ -81,6 +81,75 @@ public class GeoUtilsTest {
             assertEquals(distKms, GeoUtils.haversineLengthKms(new Coordinate[]{c2, c1}), delta);
         }
 
+        private Stream<Arguments> provideManyCoordinatesAndExpectedTotalHaversineDistance() {
+            return Stream.of(
+                    Arguments.of(
+                            new Coordinate[]{
+                                    new Coordinate(0, 0),
+                                    new Coordinate(180, 0),
+                                    new Coordinate(180, 90)
+                            },
+                            GeoUtils.EARTH_CIRCUMFERENCE_KMS / 2 + GeoUtils.EARTH_CIRCUMFERENCE_KMS / 4
+                    ),
+                    Arguments.of(
+                            new Coordinate[]{
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88)
+                            },
+                            0
+                    ),
+                    Arguments.of(
+                            new Coordinate[]{
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 88),
+                                    new Coordinate(88, 0)
+                            },
+                            88.0 / 360.0 * GeoUtils.EARTH_CIRCUMFERENCE_KMS
+                    ),
+                    Arguments.of(
+                            new Coordinate[]{
+                                    new Coordinate(180, 0),
+                                    new Coordinate(90, 0),
+                                    new Coordinate(0, 0),
+                                    new Coordinate(-90, 0),
+                                    new Coordinate(-180, 0)
+                            },
+                            GeoUtils.EARTH_CIRCUMFERENCE_KMS
+                    ),
+                    Arguments.of(
+                            new Coordinate[]{
+                                    new Coordinate(120, 90),
+                                    new Coordinate(120, 0),
+                                    new Coordinate(120, -90),
+                                    new Coordinate(-120, 0),
+                                    new Coordinate(-120, 90),
+                            },
+                            GeoUtils.EARTH_CIRCUMFERENCE_KMS
+                    ),
+                    Arguments.of( // random locations using calculator.net
+                            new Coordinate[]{
+                                    new Coordinate(-77.0366, 38.8976),
+                                    new Coordinate(-75.1503, 39.9496),
+                                    new Coordinate(-74.8, 36.0),
+                                    new Coordinate(-80.223, 40.523)
+                            },
+                            200.0 + 439.5 + 690.6
+                    )
+            );
+        }
+        @ParameterizedTest
+        @MethodSource("provideManyCoordinatesAndExpectedTotalHaversineDistance")
+        void testPolyLine(Coordinate[] coords, double distKms) {
+            double delta = distKms * 0.001;
+            assertEquals(distKms, GeoUtils.haversineLengthKms(coords), delta);
+        }
+
         @Test
         void testReturnsZeroForArrayOfSizeOne() {
             assertEquals(

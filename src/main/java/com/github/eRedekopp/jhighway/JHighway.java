@@ -4,7 +4,12 @@ import com.graphhopper.GHRequest;
 import com.graphhopper.GHResponse;
 import com.graphhopper.GraphHopper;
 import com.graphhopper.ResponsePath;
+import com.graphhopper.matching.MapMatching;
+import com.graphhopper.storage.index.Snap;
+import com.graphhopper.util.PMap;
 import com.graphhopper.util.Parameters;
+import com.graphhopper.util.PointList;
+import com.graphhopper.util.exceptions.PointNotFoundException;
 import com.graphhopper.util.shapes.GHPoint3D;
 import com.opencsv.exceptions.CsvValidationException;
 import org.jetbrains.annotations.NotNull;
@@ -14,6 +19,7 @@ import org.locationtech.jts.linearref.LengthIndexedLine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
@@ -36,8 +42,28 @@ public class JHighway {
             @NotNull String locationCsvPath,
             boolean isPerformanceMode
     ) throws CsvValidationException, IOException {
-        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
-        this.locations = DataLoader.loadLocationsAsQuadtree(locationCsvPath);
+        this(
+                osmFilePath,
+                osmCompiledDirPath,
+                DataLoader.loadLocationsAsQuadtree(locationCsvPath),
+                isPerformanceMode
+        );
+    }
+
+    public JHighway(
+            @NotNull String osmFilePath,
+            @NotNull String osmCompiledDirPath,
+            @NotNull LocationQuadTree locations,
+            boolean isPerformanceMode
+    ) throws IOException {
+        if (!new File(osmFilePath).isFile()) throw new IOException("Cannot find OSM file at path: " + osmFilePath);
+        try {
+            this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
+        }
+        catch (RuntimeException e) {
+            throw new IOException(e);
+        }
+        this.locations = locations;
         this.isPerformanceMode = isPerformanceMode;
     }
 
@@ -46,17 +72,20 @@ public class JHighway {
             @NotNull String osmCompiledDirPath,
             @NotNull List<Location> locations,
             boolean isPerformanceMode
-    ) {
-        this.graphHopper = DataLoader.loadGraphHopper(osmFilePath, osmCompiledDirPath, isPerformanceMode);
-        this.locations = new LocationQuadTree(locations);
-        this.isPerformanceMode = isPerformanceMode;
+    ) throws IOException {
+        this(
+                osmFilePath,
+                osmCompiledDirPath,
+                new LocationQuadTree(locations),
+                isPerformanceMode
+        );
     }
 
     public JHighway(
             @NotNull String osmFilePath,
             @NotNull String osmCompiledDirPath,
             boolean isPerformanceMode
-    ) {
+    ) throws IOException {
         this(osmFilePath, osmCompiledDirPath, List.of(), isPerformanceMode);
     }
 
@@ -84,18 +113,100 @@ public class JHighway {
      */
     public ResponsePath getPath(Coordinate start, Coordinate end) throws RouteNotFoundException {
         logger.info("Processing path from " + start + " to " + end);
-        GHRequest request = new GHRequest(start.y, start.x, end.y, end.x);
+
+        if (start.equals(end)) {
+            PointList points = new PointList(1, false);
+            points.add(start.y, start.x);
+            ResponsePath response = new ResponsePath();
+            response.setPoints(points);
+            return response;
+        }
+        GHResponse response = this.graphHopper.route(this.makeRequest(start.y, start.x, end.y, end.x));
+
+        // If one of the points wasn't on a road, drive to the nearest point on a road then drive directly to the point
+        if (response.hasErrors()) {
+            if (
+                    response.getErrors().size() > 2
+                            || response.getErrors().stream().anyMatch(e -> !(e instanceof PointNotFoundException))
+            ) {
+                throw new RouteNotFoundException("From " + start + " to " + end + ". " + response.getErrors());
+            }
+            else {
+                return this.makeSnappedPath(
+                        start,
+                        response.getErrors().stream().noneMatch(e -> e.getMessage().contains("point 0")),
+                        end,
+                        response.getErrors().stream().noneMatch(e -> e.getMessage().contains("point 1"))
+                );
+            }
+        }
+        else {
+            return response.getBest();
+        }
+    }
+
+    private ResponsePath makeSnappedPath(Coordinate start, boolean isStartOnPath, Coordinate end, boolean isEndOnPath) {
+        if (isStartOnPath && isEndOnPath) throw new IllegalArgumentException("Both points on path");
+        PMap pmap = new PMap(1);
+        pmap.putObject("profile", "car");
+        MapMatching matching = MapMatching.fromGraphHopper(this.graphHopper, pmap);
+        Coordinate startSnap = start, endSnap = end;
+        if (!isStartOnPath) startSnap = this.getSnapCoordinate(start, matching);
+        if (!isEndOnPath) endSnap = this.getSnapCoordinate(end, matching);
+
+        GHResponse response = graphHopper.route(
+                this.makeRequest(startSnap.y, startSnap.x, endSnap.y, endSnap.x)
+        );
+        if (response.hasErrors()) {
+            throw new RouteNotFoundException("Errors finding snapped route: " + response.getErrors());
+        }
+        else {
+            PointList snappedPathPoints = response.getBest().getPoints();
+            double distance = response.getBest().getDistance();
+            PointList resultPoints = new PointList(response.getBest().getPoints().size() + 2, false);
+            if (!isStartOnPath) {
+                resultPoints.add(start.y, start.x);
+                distance += 1000 * GeoUtils.haversineLengthKms(new Coordinate[]{
+                        start,
+                        new Coordinate(snappedPathPoints.get(0).lon, snappedPathPoints.get(0).lat)
+                });
+            }
+            resultPoints.add(snappedPathPoints);
+            if (!isEndOnPath) {
+                resultPoints.add(end.y, end.x);
+                distance += 1000 * GeoUtils.haversineLengthKms(new Coordinate[]{
+                        end,
+                        new Coordinate(
+                                snappedPathPoints.get(snappedPathPoints.size() - 1).lon,
+                                snappedPathPoints.get(snappedPathPoints.size() - 1).lat
+                        )
+                });
+            }
+
+            ResponsePath path = new ResponsePath();
+            path.setPoints(resultPoints);
+            path.setDistance(distance);
+            return path;
+        }
+    }
+
+    private Coordinate getSnapCoordinate(Coordinate point, MapMatching matching)  {
+        List<Snap> snapCandidates = matching.findCandidateSnaps(point.y, point.x);
+        if (snapCandidates.isEmpty()) {
+            throw new RouteNotFoundException("No snaps found for point: " + point);
+        }
+        Snap snap = snapCandidates.get(0);
+        return new Coordinate(snap.getSnappedPoint().lon, snap.getSnappedPoint().lat);
+    }
+
+    private GHRequest makeRequest(double startLat, double startLon, double endLat, double endLon) {
+        GHRequest request = new GHRequest(startLat, startLon, endLat, endLon);
         request.setProfile("car");
-        if (!isPerformanceMode) {
+        if (!this.isPerformanceMode) {
             request.setAlgorithm(Parameters.Algorithms.ASTAR_BI);
             request.putHint(Parameters.CH.DISABLE, true);
         }
-        GHResponse response = graphHopper.route(request);
-        if (response.hasErrors()) {
-            throw new RouteNotFoundException("from " + start + " to " + end + ". " + response.getErrors());
-        }
-
-        return response.getBest();
+        return request;
     }
 
     public List<Location> getLocationsWithinArea(Coordinate topLeft, Coordinate bottomRight) {

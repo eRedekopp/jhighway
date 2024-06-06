@@ -14,6 +14,7 @@ repositories {
 
 dependencies {
     implementation("com.graphhopper:graphhopper-core:8.0")
+    implementation("com.graphhopper:graphhopper-map-matching:8.0")
     implementation("com.opencsv:opencsv:5.8")
     implementation("org.locationtech.jts:jts-core:1.19.0")
     implementation("org.slf4j:slf4j-api:2.0.9")

@@ -107,8 +107,8 @@ public class PathRoutePlanningData extends RoutePlanningData {
 
     @Override
     public Coordinate[] getPathPointsBetween(double startLat, double startLon, double endLat, double endLon) {
-        double startIdx = this.path.indexOf(new Coordinate(startLon, startLat));
-        double stopIdx = this.path.indexOf(new Coordinate(endLon, endLat));
+        double startIdx = this.path.project(new Coordinate(startLon, startLat));
+        double stopIdx = this.path.project(new Coordinate(endLon, endLat));
         return this.path.extractLine(startIdx, stopIdx).getCoordinates();
     }
 

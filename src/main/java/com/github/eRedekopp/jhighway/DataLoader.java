@@ -1,9 +1,11 @@
 package com.github.eRedekopp.jhighway;
 
 import com.graphhopper.GraphHopper;
+import com.graphhopper.GraphHopperConfig;
 import com.graphhopper.config.CHProfile;
 import com.graphhopper.config.Profile;
 
+import com.graphhopper.util.PMap;
 import com.opencsv.CSVReaderHeaderAware;
 import com.opencsv.exceptions.CsvValidationException;
 import org.slf4j.Logger;
@@ -82,27 +84,21 @@ public class DataLoader {
             String compiledGraphPath,
             boolean isPerformanceMode
     ) throws IllegalStateException, IllegalArgumentException {
+        PMap configMap = new PMap();
+        configMap.putObject("index.max_region_search", 1);
+        configMap.putObject("graph.location", compiledGraphPath);
+        configMap.putObject("datareader.file", osmFilePath);
+        configMap.putObject("datareader.instructions", false);
+        configMap.putObject("import.osm.ignored_highways", "");
         GraphHopper graphHopper = new GraphHopper();
-        graphHopper.setOSMFile(osmFilePath);
-        graphHopper.setGraphHopperLocation(compiledGraphPath);
+        graphHopper.init(new GraphHopperConfig(configMap));
+        graphHopper.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
         if (isPerformanceMode) {
-            configureForPerformance(graphHopper);
-        }
-        else {
-            configureForEfficiency(graphHopper);
+            graphHopper.getCHPreparationHandler().setCHProfiles(new CHProfile("car"));
         }
         logger.info("Importing or loading highway data. OSM file: " + osmFilePath + " Graph dir: " + compiledGraphPath);
         graphHopper.importOrLoad();
         logger.info("Done importing highway data");
         return graphHopper;
-    }
-
-    private static void configureForEfficiency(GraphHopper gh) {
-        gh.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
-    }
-
-    private static void configureForPerformance(GraphHopper gh) {
-        gh.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false));
-        gh.getCHPreparationHandler().setCHProfiles(new CHProfile("car"));
     }
 }

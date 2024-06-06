@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class TestPathRoutePlanningDataLineSegment {
+class PathRoutePlanningDataLineSegmentTest {
 
     public static final Coordinate ORIGIN = new Coordinate(0, 0);
 
@@ -205,19 +205,18 @@ class TestPathRoutePlanningDataLineSegment {
                         )
                 );
             }
-
             @ParameterizedTest
             @MethodSource("provideStartAndEndPointsShouldMatchBothPathPoints")
             void testShouldMatchBothPoints(Coordinate start, Coordinate end) {
-                Coordinate[] result = route.getPathPointsBetween(start, end);
-                assertEquals(2, result.length);
-                assertEquals(POINT_1, result[0]);
-                assertEquals(POINT_2, result[1]);
+                assertArrayEquals(
+                        new Coordinate[]{POINT_1, POINT_2},
+                        route.getPathPointsBetween(start, end)
+                );
 
-                result = route.getPathPointsBetween(end, start);
-                assertEquals(2, result.length);
-                assertEquals(POINT_2, result[0]);
-                assertEquals(POINT_1, result[1]);
+                assertArrayEquals(
+                        new Coordinate[]{POINT_2, POINT_1},
+                        route.getPathPointsBetween(end, start)
+                );
             }
 
             private Stream<Arguments> provideStartAndEndPointsShouldMatchOnlyFirstPoint() {
@@ -234,19 +233,11 @@ class TestPathRoutePlanningDataLineSegment {
                         )
                 );
             }
-
             @ParameterizedTest
             @MethodSource("provideStartAndEndPointsShouldMatchOnlyFirstPoint")
             void testShouldMatchOnlyFirstPoint(Coordinate start, Coordinate end) {
-                Coordinate[] result = route.getPathPointsBetween(start, end);
-                assertEquals(2, result.length, Arrays.toString(result));
-                assertEquals(POINT_1, result[0], Arrays.toString(result));
-                assertEquals(POINT_1, result[1], Arrays.toString(result));
-
-                result = route.getPathPointsBetween(end, start);
-                assertEquals(2, result.length, Arrays.toString(result));
-                assertEquals(POINT_1, result[0], Arrays.toString(result));
-                assertEquals(POINT_1, result[1], Arrays.toString(result));
+                assertArrayEquals(new Coordinate[]{POINT_1, POINT_1}, route.getPathPointsBetween(start, end));
+                assertArrayEquals(new Coordinate[]{POINT_1, POINT_1}, route.getPathPointsBetween(end, start));
             }
 
             private Stream<Arguments> provideStartAndEndPointsShouldMatchOnlySecondPoint() {
@@ -259,19 +250,11 @@ class TestPathRoutePlanningDataLineSegment {
                         )
                 );
             }
-
             @ParameterizedTest
             @MethodSource("provideStartAndEndPointsShouldMatchOnlySecondPoint")
             void testShouldOnlyMatchSecondPoint(Coordinate start, Coordinate end) {
-                Coordinate[] result = route.getPathPointsBetween(start, end);
-                assertEquals(2, result.length);
-                assertEquals(POINT_2, result[0]);
-                assertEquals(POINT_2, result[1]);
-
-                result = route.getPathPointsBetween(end, start);
-                assertEquals(2, result.length);
-                assertEquals(POINT_2, result[0]);
-                assertEquals(POINT_2, result[1]);
+                assertArrayEquals(new Coordinate[]{POINT_2, POINT_2}, route.getPathPointsBetween(start, end));
+                assertArrayEquals(new Coordinate[]{POINT_2, POINT_2}, route.getPathPointsBetween(end, start));
             }
 
             private Stream<Arguments> provideComputedPointsAlongLine() {
@@ -298,7 +281,6 @@ class TestPathRoutePlanningDataLineSegment {
                         )
                 );
             }
-
             @ParameterizedTest
             @MethodSource("provideComputedPointsAlongLine")
             void testShouldMatchComputedPoints(
@@ -314,12 +296,12 @@ class TestPathRoutePlanningDataLineSegment {
                 assertEquals(endExpected.x, result[1].x, DEG_DELTA, Arrays.toString(result));
                 assertEquals(endExpected.y, result[1].y, DEG_DELTA, Arrays.toString(result));
 
-                route.getPathPointsBetween(endArg, startArg);
+                result = route.getPathPointsBetween(endArg, startArg);
                 assertEquals(2, result.length, Arrays.toString(result));
-                assertEquals(startExpected.x, result[0].x, DEG_DELTA, Arrays.toString(result));
-                assertEquals(startExpected.y, result[0].y, DEG_DELTA, Arrays.toString(result));
-                assertEquals(endExpected.x, result[1].x, DEG_DELTA, Arrays.toString(result));
-                assertEquals(endExpected.y, result[1].y, DEG_DELTA, Arrays.toString(result));
+                assertEquals(endExpected.x, result[0].x, DEG_DELTA, Arrays.toString(result));
+                assertEquals(endExpected.y, result[0].y, DEG_DELTA, Arrays.toString(result));
+                assertEquals(startExpected.x, result[1].x, DEG_DELTA, Arrays.toString(result));
+                assertEquals(startExpected.y, result[1].y, DEG_DELTA, Arrays.toString(result));
             }
         }
 
